@@ -1,0 +1,655 @@
+import { useState, useEffect, useRef } from “react”;
+// ─── MOCK DATA ────────────────────────────────────────────────────────────────
+const BREEDS = [“All”, “Marwari”, “Thoroughbred”, “Arabian”, “Kathiawari”, “Rajasthani”, “Sindhi”];
+const LOCATIONS = [“All”, “Rajasthan”, “Gujarat”, “Punjab”, “Maharashtra”, “Haryana”, “UP”];
+
+const LISTINGS = [
+{ id: 1, name: “Shahzaada”, breed: “Marwari”, age: 4, price: 185000, location: “Rajasthan”, seller: “Ravi Singh”, image: “https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?w=600&q=80”, video: null, description: “Champion bloodline. Curved ears, perfect gait. Show-winner lineage. Gentle temperament, trained for events.”, verified: true, premium: true, views: 412 },
+{ id: 2, name: “Rani Sahiba”, breed: “Arabian”, age: 6, price: 320000, location: “Gujarat”, seller: “Fatima Hussain”, image: “https://images.unsplash.com/photo-1534773728080-33d31da27ae5?w=600&q=80”, video: null, description: “Pure Arabian mare, imported lineage. Excellent for breeding. Dished face, arched neck, high tail carriage.”, verified: true, premium: false, views: 298 },
+{ id: 3, name: “Badal Khan”, breed: “Kathiawari”, age: 3, price: 95000, location: “Punjab”, seller: “Gurpreet Bhatia”, image: “https://images.unsplash.com/photo-1566467021736-b2cbed4d67f0?w=600&q=80”, video: null, description: “Young stallion, inward-curving ears. Fast learner, great for polo. Sound hooves, no vices.”, verified: false, premium: false, views: 178 },
+{ id: 4, name: “Toofan”, breed: “Thoroughbred”, age: 5, price: 520000, location: “Maharashtra”, seller: “Priya Mehta”, image: “https://images.unsplash.com/photo-1598974357801-cbca100e65d3?w=600&q=80”, video: null, description: “Racing pedigree. 14 wins on track. Retired to stud. RWITC registered. Full papers and passport available.”, verified: true, premium: true, views: 634 },
+{ id: 5, name: “Suraj Pari”, breed: “Marwari”, age: 7, price: 145000, location: “Haryana”, seller: “Deepak Yadav”, image: “https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=600&q=80”, video: null, description: “Trained mare. Used in weddings and events. Calm with crowds. Vaccinated and dewormed.”, verified: true, premium: false, views: 289 },
+{ id: 6, name: “Chetak II”, breed: “Rajasthani”, age: 2, price: 75000, location: “Rajasthan”, seller: “Hemant Rathore”, image: “https://images.unsplash.com/photo-1598974357801-cbca100e65d3?w=600&q=80”, video: null, description: “Young colt with exceptional conformation. Named after legendary Chetak. Ideal for training from scratch.”, verified: false, premium: false, views: 156 },
+];
+
+const REELS = [
+{ id: 1, title: “Marwari at Dawn”, user: “@rajputhorses”, likes: 2341, image: “https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?w=400&q=80” },
+{ id: 2, title: “Dressage Champion”, user: “@equineindia”, likes: 1892, image: “https://images.unsplash.com/photo-1534773728080-33d31da27ae5?w=400&q=80” },
+{ id: 3, title: “Polo Practice”, user: “@poloclub_raj”, likes: 3104, image: “https://images.unsplash.com/photo-1566467021736-b2cbed4d67f0?w=400&q=80” },
+{ id: 4, title: “Arabian Night Run”, user: “@arabianstud”, likes: 987, image: “https://images.unsplash.com/photo-1598974357801-cbca100e65d3?w=400&q=80” },
+];
+
+const LESSONS = [
+{ id: 1, title: “Mounting & Dismounting”, level: “Beginner”, duration: “8 min”, yt: “https://www.youtube.com/embed/dQw4w9WgXcQ”, desc: “Learn the safe way to get on and off a horse.” },
+{ id: 2, title: “Basic Walk & Stop”, level: “Beginner”, duration: “12 min”, yt: “https://www.youtube.com/embed/dQw4w9WgXcQ”, desc: “Control pace and halt with leg and rein aids.” },
+{ id: 3, title: “Trot: Rising & Sitting”, level: “Intermediate”, duration: “15 min”, yt: “https://www.youtube.com/embed/dQw4w9WgXcQ”, desc: “Master the two-beat gait used for most riding.” },
+{ id: 4, title: “Canter Transitions”, level: “Intermediate”, duration: “18 min”, yt: “https://www.youtube.com/embed/dQw4w9WgXcQ”, desc: “Ask for canter from trot and return smoothly.” },
+{ id: 5, title: “Lateral Movements”, level: “Advanced”, duration: “22 min”, yt: “https://www.youtube.com/embed/dQw4w9WgXcQ”, desc: “Leg yield, shoulder-in, travers for collection.” },
+{ id: 6, title: “Grooming & Care”, level: “Beginner”, duration: “10 min”, yt: “https://www.youtube.com/embed/dQw4w9WgXcQ”, desc: “Daily grooming routine for health and bonding.” },
+];
+
+// ─── AI CHAT COMPONENT ────────────────────────────────────────────────────────
+function AIChat({ onClose }) {
+const [messages, setMessages] = useState([
+{ role: “assistant”, text: “Salaam! I am your royal AI horse advisor. Ask me about breeds, prices, care, or riding tips. 🐎” }
+]);
+const [input, setInput] = useState(””);
+const [loading, setLoading] = useState(false);
+const bottomRef = useRef(null);
+
+useEffect(() => {
+bottomRef.current?.scrollIntoView({ behavior: “smooth” });
+}, [messages]);
+
+async function sendMessage() {
+if (!input.trim() || loading) return;
+const userMsg = input.trim();
+setInput(””);
+setMessages(prev => […prev, { role: “user”, text: userMsg }]);
+setLoading(true);
+try {
+const res = await fetch(“https://api.anthropic.com/v1/messages”, {
+method: “POST”,
+headers: { “Content-Type”: “application/json” },
+body: JSON.stringify({
+model: “claude-sonnet-4-20250514”,
+max_tokens: 1000,
+system: “You are GhodaGuru, an expert AI assistant for the Ghodadekho horse marketplace platform in India. You help users with: horse breed information (especially Indian breeds like Marwari, Kathiawari, Sindhi, Rajasthani), horse pricing guidance in Indian Rupees, horse care and grooming tips, horse riding lessons for beginners to advanced, and marketplace advice for buying/selling horses. Always be helpful, concise, and add a touch of royal/regal flair to your responses. Use occasional Hindi words naturally. Keep responses under 150 words.”,
+messages: [
+…messages.filter(m => m.role !== “assistant” || messages.indexOf(m) > 0).map(m => ({
+role: m.role, content: m.text
+})),
+{ role: “user”, content: userMsg }
+]
+})
+});
+const data = await res.json();
+const reply = data.content?.[0]?.text || “Sorry, I couldn’t respond right now.”;
+setMessages(prev => […prev, { role: “assistant”, text: reply }]);
+} catch {
+setMessages(prev => […prev, { role: “assistant”, text: “Connection issue. Please try again.” }]);
+}
+setLoading(false);
+}
+
+return (
+<div style={styles.chatOverlay}>
+<div style={styles.chatBox}>
+<div style={styles.chatHeader}>
+<div style={{ display: “flex”, alignItems: “center”, gap: 10 }}>
+<div style={styles.aiAvatar}>🐎</div>
+<div>
+<div style={{ fontFamily: “‘Cinzel’, serif”, color: “#D4A017”, fontWeight: 700, fontSize: 15 }}>GhodaGuru AI</div>
+<div style={{ color: “#888”, fontSize: 11 }}>Royal Horse Advisor</div>
+</div>
+</div>
+<button onClick={onClose} style={styles.closeBtn}>✕</button>
+</div>
+<div style={styles.chatMessages}>
+{messages.map((m, i) => (
+<div key={i} style={{ display: “flex”, justifyContent: m.role === “user” ? “flex-end” : “flex-start”, marginBottom: 12 }}>
+<div style={m.role === “user” ? styles.userBubble : styles.aiBubble}>
+{m.text}
+</div>
+</div>
+))}
+{loading && (
+<div style={{ display: “flex”, gap: 4, padding: “8px 14px” }}>
+{[0,1,2].map(i => <div key={i} style={{ …styles.dot, animationDelay: `${i*0.2}s` }} />)}
+</div>
+)}
+<div ref={bottomRef} />
+</div>
+<div style={styles.chatInput}>
+<input
+value={input}
+onChange={e => setInput(e.target.value)}
+onKeyDown={e => e.key === “Enter” && sendMessage()}
+placeholder=“Ask about breeds, prices, riding…”
+style={styles.chatInputField}
+/>
+<button onClick={sendMessage} style={styles.sendBtn} disabled={loading}>
+➤
+</button>
+</div>
+</div>
+</div>
+);
+}
+
+// ─── VIRTUAL VISIT ────────────────────────────────────────────────────────────
+function VirtualVisit({ horse, onClose, unlocked }) {
+const [imgIdx, setImgIdx] = useState(0);
+const [showPaywall, setShowPaywall] = useState(!unlocked);
+const [paid, setPaid] = useState(unlocked);
+const angles = [horse.image, horse.image + “&sat=-50”, horse.image + “&blur=0”];
+
+useEffect(() => {
+if (paid) {
+const t = setInterval(() => setImgIdx(i => (i + 1) % angles.length), 2000);
+return () => clearInterval(t);
+}
+}, [paid]);
+
+return (
+<div style={styles.visitOverlay}>
+<button onClick={onClose} style={{ …styles.closeBtn, position: “absolute”, top: 20, right: 20, zIndex: 10 }}>✕</button>
+<div style={styles.visitContent}>
+<div style={{ fontFamily: “‘Cinzel’, serif”, color: “#D4A017”, fontSize: 22, textAlign: “center”, marginBottom: 16 }}>
+✦ Virtual Royal Visit ✦
+</div>
+<div style={styles.visitImageWrap}>
+<img src={angles[imgIdx]} alt={horse.name} style={styles.visitImage} />
+{paid && (
+<div style={styles.visitControls}>
+{angles.map((_, i) => (
+<button key={i} onClick={() => setImgIdx(i)} style={{ …styles.visitDot, background: i === imgIdx ? “#D4A017” : “rgba(255,255,255,0.3)” }} />
+))}
+</div>
+)}
+{!paid && (
+<div style={styles.visitBlur}>
+<div style={{ fontFamily: “‘Cinzel’, serif”, fontSize: 20, color: “#D4A017”, marginBottom: 8 }}>Unlock Virtual Visit</div>
+<div style={{ color: “#ccc”, fontSize: 14, marginBottom: 20 }}>Get full 360° view, seller contact & video call for just</div>
+<div style={{ fontSize: 36, color: “#D4A017”, fontFamily: “‘Cinzel’, serif”, marginBottom: 20 }}>₹22</div>
+<button onClick={() => setPaid(true)} style={styles.goldBtn}>
+🔓 Unlock Now — ₹22 One-Time
+</button>
+<div style={{ color: “#666”, fontSize: 11, marginTop: 10 }}>Lifetime access. No recurring charges.</div>
+</div>
+)}
+</div>
+{paid && (
+<div style={{ display: “flex”, gap: 12, marginTop: 20, justifyContent: “center” }}>
+<button style={styles.goldBtn}>📞 Call Seller</button>
+<button style={{ …styles.goldBtn, background: “transparent”, border: “1px solid #D4A017”, color: “#D4A017” }}>
+📹 Video Call via Jitsi
+</button>
+</div>
+)}
+<div style={{ marginTop: 20, color: “#aaa”, fontSize: 14, textAlign: “center”, lineHeight: 1.8 }}>
+<strong style={{ color: “#D4A017” }}>{horse.name}</strong> · {horse.breed} · {horse.age} yrs · {horse.location}<br />
+<span style={{ fontSize: 18, color: “#fff” }}>₹{horse.price.toLocaleString()}</span>
+</div>
+</div>
+</div>
+);
+}
+
+// ─── MAIN APP ─────────────────────────────────────────────────────────────────
+export default function App() {
+const [tab, setTab] = useState(“home”);
+const [showChat, setShowChat] = useState(false);
+const [visitHorse, setVisitHorse] = useState(null);
+const [filterBreed, setFilterBreed] = useState(“All”);
+const [filterLoc, setFilterLoc] = useState(“All”);
+const [filterMax, setFilterMax] = useState(1000000);
+const [activeLesson, setActiveLesson] = useState(null);
+const [activeReel, setActiveReel] = useState(0);
+const [unlocked, setUnlocked] = useState(false);
+const [showPostForm, setShowPostForm] = useState(false);
+const [search, setSearch] = useState(””);
+
+const filtered = LISTINGS.filter(l =>
+(filterBreed === “All” || l.breed === filterBreed) &&
+(filterLoc === “All” || l.location === filterLoc) &&
+l.price <= filterMax &&
+(l.name.toLowerCase().includes(search.toLowerCase()) || l.breed.toLowerCase().includes(search.toLowerCase()))
+);
+
+return (
+<div style={styles.root}>
+{/* ── FONTS ── */}
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet" />
+
+```
+  {/* ── HEADER ── */}
+  <header style={styles.header}>
+    <div style={styles.headerLeft}>
+      <div style={styles.logo}>
+        <span style={styles.logoIcon}>🐎</span>
+        <div>
+          <div style={styles.logoText}>GhodaDekho</div>
+          <div style={styles.logoSub}>घोड़ा देखो — Royal Horse Bazaar</div>
+        </div>
+      </div>
+    </div>
+    <div style={styles.headerRight}>
+      {!unlocked && (
+        <button onClick={() => setUnlocked(true)} style={styles.premiumBadge}>
+          ✦ Unlock Premium — ₹22
+        </button>
+      )}
+      {unlocked && <div style={styles.unlockedBadge}>✦ Premium Member</div>}
+    </div>
+  </header>
+
+  {/* ── NAV ── */}
+  <nav style={styles.nav}>
+    {[
+      { id: "home", label: "🏠 Home" },
+      { id: "market", label: "🐎 Horses" },
+      { id: "reels", label: "🎬 Reels" },
+      { id: "learn", label: "🎓 Learn" },
+      { id: "sell", label: "➕ Sell" },
+    ].map(n => (
+      <button key={n.id} onClick={() => setTab(n.id)} style={{ ...styles.navBtn, ...(tab === n.id ? styles.navBtnActive : {}) }}>
+        {n.label}
+      </button>
+    ))}
+  </nav>
+
+  {/* ── CONTENT ── */}
+  <main style={styles.main}>
+
+    {/* ══ HOME ══ */}
+    {tab === "home" && (
+      <div>
+        {/* Hero */}
+        <div style={styles.hero}>
+          <div style={styles.heroOverlay} />
+          <img src="https://images.unsplash.com/photo-1553284965-83fd3e82fa5a?w=1200&q=80" alt="hero" style={styles.heroBg} />
+          <div style={styles.heroContent}>
+            <div style={styles.heroEyebrow}>✦ India's Royal Horse Marketplace ✦</div>
+            <h1 style={styles.heroTitle}>Find Your<br /><em style={{ color: "#D4A017" }}>Perfect Horse</em></h1>
+            <p style={styles.heroSub}>Premium listings. Virtual visits. AI-powered guidance.</p>
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "center" }}>
+              <button onClick={() => setTab("market")} style={styles.goldBtn}>Browse Horses</button>
+              <button onClick={() => setShowChat(true)} style={{ ...styles.goldBtn, background: "transparent", border: "1px solid rgba(212,160,23,0.6)" }}>
+                Ask AI Advisor
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div style={styles.statsRow}>
+          {[["2,400+", "Horses Listed"], ["18", "States Covered"], ["₹22", "Full Access"], ["4.9★", "Seller Rating"]].map(([v, l]) => (
+            <div key={l} style={styles.statCard}>
+              <div style={styles.statVal}>{v}</div>
+              <div style={styles.statLabel}>{l}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Featured */}
+        <div style={styles.section}>
+          <div style={styles.sectionHeader}>
+            <h2 style={styles.sectionTitle}>✦ Featured Horses</h2>
+            <button onClick={() => setTab("market")} style={styles.seeAll}>View All →</button>
+          </div>
+          <div style={styles.cardGrid}>
+            {LISTINGS.filter(l => l.premium).map(horse => (
+              <HorseCard key={horse.id} horse={horse} onVisit={() => setVisitHorse(horse)} unlocked={unlocked} />
+            ))}
+          </div>
+        </div>
+
+        {/* Pillars */}
+        <div style={styles.section}>
+          <h2 style={{ ...styles.sectionTitle, textAlign: "center", marginBottom: 24 }}>Why GhodaDekho?</h2>
+          <div style={styles.pillarsGrid}>
+            {[
+              { icon: "🔍", title: "Smart Browse", desc: "Filter by breed, age, price, location across India" },
+              { icon: "🌐", title: "Virtual Visit", desc: "360° immersive horse experience from your screen" },
+              { icon: "📹", title: "Live Video Call", desc: "Connect directly with sellers via Jitsi, free" },
+              { icon: "🤖", title: "AI Advisor", desc: "GhodaGuru answers any horse question instantly" },
+              { icon: "🎓", title: "Riding School", desc: "Beginner to pro lessons, all in one place" },
+              { icon: "🎬", title: "Horse Reels", desc: "Scroll vertical videos, discover beautiful horses" },
+            ].map(p => (
+              <div key={p.title} style={styles.pillarCard}>
+                <div style={styles.pillarIcon}>{p.icon}</div>
+                <div style={styles.pillarTitle}>{p.title}</div>
+                <div style={styles.pillarDesc}>{p.desc}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* ══ MARKETPLACE ══ */}
+    {tab === "market" && (
+      <div>
+        <div style={styles.marketHeader}>
+          <h2 style={styles.sectionTitle}>🐎 Horse Marketplace</h2>
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search horses..." style={styles.searchInput} />
+        </div>
+        {/* Filters */}
+        <div style={styles.filters}>
+          <div style={styles.filterGroup}>
+            <label style={styles.filterLabel}>Breed</label>
+            <select value={filterBreed} onChange={e => setFilterBreed(e.target.value)} style={styles.filterSelect}>
+              {BREEDS.map(b => <option key={b}>{b}</option>)}
+            </select>
+          </div>
+          <div style={styles.filterGroup}>
+            <label style={styles.filterLabel}>Location</label>
+            <select value={filterLoc} onChange={e => setFilterLoc(e.target.value)} style={styles.filterSelect}>
+              {LOCATIONS.map(l => <option key={l}>{l}</option>)}
+            </select>
+          </div>
+          <div style={styles.filterGroup}>
+            <label style={styles.filterLabel}>Max Price: ₹{filterMax.toLocaleString()}</label>
+            <input type="range" min={50000} max={1000000} step={10000} value={filterMax} onChange={e => setFilterMax(+e.target.value)} style={{ width: "100%", accentColor: "#D4A017" }} />
+          </div>
+        </div>
+        <div style={{ color: "#888", fontSize: 13, marginBottom: 16 }}>{filtered.length} horses found</div>
+        <div style={styles.cardGrid}>
+          {filtered.map(horse => (
+            <HorseCard key={horse.id} horse={horse} onVisit={() => setVisitHorse(horse)} unlocked={unlocked} />
+          ))}
+          {filtered.length === 0 && <div style={{ color: "#666", fontSize: 15, padding: 40 }}>No horses match your filters.</div>}
+        </div>
+      </div>
+    )}
+
+    {/* ══ REELS ══ */}
+    {tab === "reels" && (
+      <div>
+        <h2 style={{ ...styles.sectionTitle, marginBottom: 20 }}>🎬 Horse Reels</h2>
+        <div style={styles.reelsContainer}>
+          {REELS.map((reel, i) => (
+            <div key={reel.id} onClick={() => setActiveReel(i)} style={{ ...styles.reelCard, ...(activeReel === i ? styles.reelActive : {}) }}>
+              <img src={reel.image} alt={reel.title} style={styles.reelImg} />
+              <div style={styles.reelOverlay}>
+                <div style={styles.reelPlay}>{activeReel === i ? "⏸" : "▶"}</div>
+                <div style={styles.reelInfo}>
+                  <div style={{ color: "#fff", fontWeight: 600, fontSize: 14, fontFamily: "'Cinzel', serif" }}>{reel.title}</div>
+                  <div style={{ color: "#D4A017", fontSize: 12 }}>{reel.user}</div>
+                  <div style={{ color: "#aaa", fontSize: 12 }}>♥ {reel.likes.toLocaleString()}</div>
+                </div>
+              </div>
+              {activeReel === i && <div style={styles.reelPlaying}>Now Playing ▶</div>}
+            </div>
+          ))}
+        </div>
+        <div style={{ color: "#555", fontSize: 12, textAlign: "center", marginTop: 16 }}>
+          Tap a reel to play. Upload yours via the Sell tab.
+        </div>
+      </div>
+    )}
+
+    {/* ══ LEARN ══ */}
+    {tab === "learn" && (
+      <div>
+        <h2 style={styles.sectionTitle}>🎓 Royal Riding Academy</h2>
+        <p style={{ color: "#888", marginBottom: 24, fontFamily: "'Cormorant Garamond', serif", fontSize: 16, fontStyle: "italic" }}>
+          From your first mount to advanced dressage — master the art of horsemanship.
+        </p>
+        {activeLesson ? (
+          <div>
+            <button onClick={() => setActiveLesson(null)} style={{ background: "none", border: "1px solid #333", color: "#D4A017", padding: "8px 16px", borderRadius: 6, cursor: "pointer", marginBottom: 16, fontFamily: "'Cinzel', serif" }}>
+              ← Back to Lessons
+            </button>
+            <div style={styles.lessonDetail}>
+              <div style={{ fontFamily: "'Cinzel', serif", color: "#D4A017", fontSize: 20, marginBottom: 8 }}>{activeLesson.title}</div>
+              <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+                <span style={styles.levelBadge}>{activeLesson.level}</span>
+                <span style={{ color: "#888", fontSize: 13 }}>⏱ {activeLesson.duration}</span>
+              </div>
+              <div style={styles.videoEmbed}>
+                <div style={{ color: "#555", fontSize: 13, padding: 20, textAlign: "center" }}>
+                  🎬 Video Lesson: "{activeLesson.title}"<br />
+                  <span style={{ fontSize: 11, color: "#444" }}>(YouTube embed loads here in production)</span>
+                </div>
+              </div>
+              <p style={{ color: "#bbb", lineHeight: 1.8, marginTop: 16, fontFamily: "'Cormorant Garamond', serif", fontSize: 16 }}>{activeLesson.desc}</p>
+              <div style={styles.aiCoachBox}>
+                <div style={{ color: "#D4A017", fontFamily: "'Cinzel', serif", marginBottom: 8 }}>🤖 Ask AI Coach about this lesson</div>
+                <button onClick={() => setShowChat(true)} style={styles.goldBtn}>Open GhodaGuru AI →</button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            {["Beginner", "Intermediate", "Advanced"].map(level => (
+              <div key={level} style={{ marginBottom: 32 }}>
+                <div style={styles.levelHeader}>
+                  <span style={styles.levelBadge}>{level}</span>
+                </div>
+                <div style={styles.lessonGrid}>
+                  {LESSONS.filter(l => l.level === level).map(lesson => (
+                    <div key={lesson.id} onClick={() => setActiveLesson(lesson)} style={styles.lessonCard}>
+                      <div style={{ fontSize: 28, marginBottom: 10 }}>
+                        {lesson.level === "Beginner" ? "🐴" : lesson.level === "Intermediate" ? "🏇" : "🥇"}
+                      </div>
+                      <div style={styles.lessonTitle}>{lesson.title}</div>
+                      <div style={{ color: "#888", fontSize: 12, marginTop: 4 }}>⏱ {lesson.duration}</div>
+                      <div style={{ color: "#666", fontSize: 13, marginTop: 8, lineHeight: 1.5 }}>{lesson.desc}</div>
+                      <div style={{ color: "#D4A017", fontSize: 12, marginTop: 10 }}>Start Lesson →</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+      </div>
+    )}
+
+    {/* ══ SELL ══ */}
+    {tab === "sell" && (
+      <div>
+        <h2 style={styles.sectionTitle}>➕ List Your Horse</h2>
+        <p style={{ color: "#888", marginBottom: 24, fontFamily: "'Cormorant Garamond', serif", fontSize: 16 }}>
+          Reach thousands of verified buyers across India. Basic listing is free.
+        </p>
+        <div style={styles.sellForm}>
+          {[
+            { label: "Horse Name", ph: "e.g. Shahzaada" },
+            { label: "Breed", ph: "e.g. Marwari" },
+            { label: "Age (years)", ph: "e.g. 4" },
+            { label: "Price (₹)", ph: "e.g. 185000" },
+            { label: "Location", ph: "e.g. Jaipur, Rajasthan" },
+            { label: "Seller Name", ph: "Your name" },
+            { label: "Phone Number", ph: "+91 XXXXXXXXXX" },
+          ].map(f => (
+            <div key={f.label} style={styles.formGroup}>
+              <label style={styles.formLabel}>{f.label}</label>
+              <input placeholder={f.ph} style={styles.formInput} />
+            </div>
+          ))}
+          <div style={styles.formGroup}>
+            <label style={styles.formLabel}>Description</label>
+            <textarea placeholder="Bloodline, training, temperament, health status..." style={{ ...styles.formInput, height: 100, resize: "vertical" }} />
+          </div>
+          <div style={styles.formGroup}>
+            <label style={styles.formLabel}>Upload Photos & Videos</label>
+            <div style={styles.uploadBox}>
+              📸 Tap to upload (max 10 images, 2 videos)<br />
+              <span style={{ fontSize: 12, color: "#555" }}>Supports JPG, PNG, MP4</span>
+            </div>
+          </div>
+          <div style={styles.listingOptions}>
+            <div style={styles.listingOption}>
+              <div style={{ color: "#D4A017", fontFamily: "'Cinzel', serif", fontSize: 16 }}>Free Listing</div>
+              <div style={{ color: "#888", fontSize: 13, marginTop: 4 }}>Basic exposure. No contact sharing.</div>
+              <button style={{ ...styles.goldBtn, marginTop: 12, background: "transparent", border: "1px solid #333", color: "#aaa" }}>
+                Post Free
+              </button>
+            </div>
+            <div style={{ ...styles.listingOption, borderColor: "#D4A017" }}>
+              <div style={{ color: "#D4A017", fontFamily: "'Cinzel', serif", fontSize: 16 }}>✦ Premium — ₹22</div>
+              <div style={{ color: "#888", fontSize: 13, marginTop: 4 }}>Top placement + buyer contacts + video call</div>
+              <button style={{ ...styles.goldBtn, marginTop: 12 }}>⚡ Post Premium</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+  </main>
+
+  {/* ── FLOATING AI BUTTON ── */}
+  {!showChat && (
+    <button onClick={() => setShowChat(true)} style={styles.floatingAI} title="Ask GhodaGuru AI">
+      🤖
+    </button>
+  )}
+
+  {/* ── AI CHAT ── */}
+  {showChat && <AIChat onClose={() => setShowChat(false)} />}
+
+  {/* ── VIRTUAL VISIT ── */}
+  {visitHorse && <VirtualVisit horse={visitHorse} onClose={() => setVisitHorse(null)} unlocked={unlocked} />}
+
+  {/* ── BOTTOM NAV (mobile) ── */}
+  <div style={styles.bottomNav}>
+    {[
+      { id: "home", icon: "🏠" }, { id: "market", icon: "🐎" },
+      { id: "reels", icon: "🎬" }, { id: "learn", icon: "🎓" }, { id: "sell", icon: "➕" },
+    ].map(n => (
+      <button key={n.id} onClick={() => setTab(n.id)} style={{ ...styles.bottomNavBtn, ...(tab === n.id ? styles.bottomNavActive : {}) }}>
+        <div style={{ fontSize: 20 }}>{n.icon}</div>
+        <div style={{ fontSize: 9 }}>{n.id.charAt(0).toUpperCase() + n.id.slice(1)}</div>
+      </button>
+    ))}
+  </div>
+</div>
+```
+
+);
+}
+
+// ─── HORSE CARD ───────────────────────────────────────────────────────────────
+function HorseCard({ horse, onVisit, unlocked }) {
+return (
+<div style={styles.card}>
+<div style={styles.cardImgWrap}>
+<img src={horse.image} alt={horse.name} style={styles.cardImg} />
+{horse.premium && <div style={styles.premiumTag}>✦ Premium</div>}
+{horse.verified && <div style={styles.verifiedTag}>✔ Verified</div>}
+<div style={styles.viewsTag}>👁 {horse.views}</div>
+</div>
+<div style={styles.cardBody}>
+<div style={styles.cardName}>{horse.name}</div>
+<div style={styles.cardBreed}>{horse.breed} · {horse.age} yrs · {horse.location}</div>
+<div style={styles.cardPrice}>₹{horse.price.toLocaleString()}</div>
+<div style={styles.cardDesc}>{horse.description.slice(0, 80)}…</div>
+<div style={{ display: “flex”, gap: 8, marginTop: 12 }}>
+<button onClick={onVisit} style={styles.visitBtn}>🌐 Virtual Visit</button>
+<button onClick={onVisit} style={styles.callBtn}>📞 Contact</button>
+</div>
+</div>
+</div>
+);
+}
+
+// ─── STYLES ───────────────────────────────────────────────────────────────────
+const styles = {
+root: { background: “#0a0a0a”, color: “#e8e0d0”, minHeight: “100vh”, fontFamily: “‘Cormorant Garamond’, serif”, paddingBottom: 70 },
+header: { background: “linear-gradient(135deg, #0f0f0f 0%, #1a1508 100%)”, borderBottom: “1px solid #2a2010”, padding: “12px 20px”, display: “flex”, alignItems: “center”, justifyContent: “space-between”, position: “sticky”, top: 0, zIndex: 100 },
+headerLeft: { display: “flex”, alignItems: “center” },
+logo: { display: “flex”, alignItems: “center”, gap: 10 },
+logoIcon: { fontSize: 28 },
+logoText: { fontFamily: “‘Cinzel’, serif”, fontSize: 20, fontWeight: 700, color: “#D4A017”, letterSpacing: 1 },
+logoSub: { fontSize: 10, color: “#7a6a3a”, letterSpacing: 0.5 },
+headerRight: { display: “flex”, alignItems: “center”, gap: 10 },
+premiumBadge: { background: “linear-gradient(135deg, #D4A017, #a07010)”, border: “none”, color: “#000”, padding: “6px 14px”, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: “pointer”, fontFamily: “‘Cinzel’, serif”, whiteSpace: “nowrap” },
+unlockedBadge: { background: “linear-gradient(135deg, #1a1508, #2a2010)”, border: “1px solid #D4A017”, color: “#D4A017”, padding: “6px 14px”, borderRadius: 20, fontSize: 12, fontFamily: “‘Cinzel’, serif” },
+nav: { background: “#0d0d0d”, borderBottom: “1px solid #1a1a1a”, display: “flex”, overflowX: “auto”, padding: “0 16px”, gap: 4 },
+navBtn: { background: “none”, border: “none”, color: “#888”, padding: “12px 16px”, cursor: “pointer”, fontSize: 13, fontFamily: “‘Cinzel’, serif”, whiteSpace: “nowrap”, borderBottom: “2px solid transparent”, transition: “all 0.2s” },
+navBtnActive: { color: “#D4A017”, borderBottom: “2px solid #D4A017” },
+main: { padding: “20px 16px”, maxWidth: 900, margin: “0 auto” },
+// Hero
+hero: { position: “relative”, borderRadius: 16, overflow: “hidden”, height: 380, marginBottom: 24, display: “flex”, alignItems: “center”, justifyContent: “center” },
+heroBg: { position: “absolute”, inset: 0, width: “100%”, height: “100%”, objectFit: “cover” },
+heroOverlay: { position: “absolute”, inset: 0, background: “linear-gradient(135deg, rgba(0,0,0,0.85) 0%, rgba(10,8,0,0.7) 100%)”, zIndex: 1 },
+heroContent: { position: “relative”, zIndex: 2, textAlign: “center”, padding: 20 },
+heroEyebrow: { color: “#D4A017”, fontSize: 12, letterSpacing: 3, fontFamily: “‘Cinzel’, serif”, marginBottom: 12 },
+heroTitle: { fontFamily: “‘Cinzel’, serif”, fontSize: 40, fontWeight: 900, lineHeight: 1.1, margin: “0 0 12px”, color: “#fff” },
+heroSub: { color: “#ccc”, fontSize: 16, marginBottom: 24, fontStyle: “italic” },
+goldBtn: { background: “linear-gradient(135deg, #D4A017, #a07010)”, border: “none”, color: “#000”, padding: “12px 24px”, borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: “pointer”, fontFamily: “‘Cinzel’, serif”, transition: “transform 0.1s” },
+// Stats
+statsRow: { display: “grid”, gridTemplateColumns: “repeat(4, 1fr)”, gap: 12, marginBottom: 32 },
+statCard: { background: “#111”, border: “1px solid #1e1e0e”, borderRadius: 10, padding: “14px 10px”, textAlign: “center” },
+statVal: { fontFamily: “‘Cinzel’, serif”, color: “#D4A017”, fontSize: 20, fontWeight: 700 },
+statLabel: { color: “#666”, fontSize: 11, marginTop: 4 },
+// Section
+section: { marginBottom: 36 },
+sectionHeader: { display: “flex”, alignItems: “center”, justifyContent: “space-between”, marginBottom: 16 },
+sectionTitle: { fontFamily: “‘Cinzel’, serif”, color: “#D4A017”, fontSize: 20, fontWeight: 700, margin: “0 0 16px” },
+seeAll: { background: “none”, border: “1px solid #333”, color: “#D4A017”, padding: “6px 12px”, borderRadius: 6, cursor: “pointer”, fontSize: 12, fontFamily: “‘Cinzel’, serif” },
+// Cards
+cardGrid: { display: “grid”, gridTemplateColumns: “repeat(auto-fill, minmax(260px, 1fr))”, gap: 16 },
+card: { background: “#111”, border: “1px solid #1e1e0e”, borderRadius: 12, overflow: “hidden”, transition: “border-color 0.2s”, cursor: “default” },
+cardImgWrap: { position: “relative”, height: 200 },
+cardImg: { width: “100%”, height: “100%”, objectFit: “cover” },
+premiumTag: { position: “absolute”, top: 8, left: 8, background: “linear-gradient(135deg, #D4A017, #a07010)”, color: “#000”, fontSize: 10, padding: “3px 8px”, borderRadius: 4, fontFamily: “‘Cinzel’, serif”, fontWeight: 700 },
+verifiedTag: { position: “absolute”, top: 8, right: 8, background: “rgba(0,200,100,0.15)”, border: “1px solid #00c864”, color: “#00c864”, fontSize: 10, padding: “3px 8px”, borderRadius: 4 },
+viewsTag: { position: “absolute”, bottom: 8, right: 8, background: “rgba(0,0,0,0.6)”, color: “#aaa”, fontSize: 11, padding: “2px 8px”, borderRadius: 4 },
+cardBody: { padding: “14px 14px 16px” },
+cardName: { fontFamily: “‘Cinzel’, serif”, color: “#fff”, fontSize: 16, fontWeight: 700 },
+cardBreed: { color: “#888”, fontSize: 12, marginTop: 4 },
+cardPrice: { color: “#D4A017”, fontSize: 20, fontFamily: “‘Cinzel’, serif”, marginTop: 8, fontWeight: 700 },
+cardDesc: { color: “#777”, fontSize: 13, marginTop: 6, lineHeight: 1.5 },
+visitBtn: { flex: 1, background: “linear-gradient(135deg, #D4A017, #a07010)”, border: “none”, color: “#000”, padding: “8px”, borderRadius: 6, cursor: “pointer”, fontSize: 12, fontWeight: 700, fontFamily: “‘Cinzel’, serif” },
+callBtn: { background: “transparent”, border: “1px solid #333”, color: “#aaa”, padding: “8px 12px”, borderRadius: 6, cursor: “pointer”, fontSize: 12 },
+// Pillars
+pillarsGrid: { display: “grid”, gridTemplateColumns: “repeat(auto-fill, minmax(140px, 1fr))”, gap: 12 },
+pillarCard: { background: “#111”, border: “1px solid #1e1e0e”, borderRadius: 10, padding: “20px 14px”, textAlign: “center” },
+pillarIcon: { fontSize: 28, marginBottom: 10 },
+pillarTitle: { fontFamily: “‘Cinzel’, serif”, color: “#D4A017”, fontSize: 13, fontWeight: 700, marginBottom: 6 },
+pillarDesc: { color: “#777”, fontSize: 12, lineHeight: 1.5 },
+// Market
+marketHeader: { display: “flex”, alignItems: “center”, justifyContent: “space-between”, marginBottom: 16, flexWrap: “wrap”, gap: 12 },
+searchInput: { background: “#1a1a1a”, border: “1px solid #333”, color: “#fff”, padding: “10px 16px”, borderRadius: 8, fontSize: 14, width: 220, fontFamily: “‘Cormorant Garamond’, serif” },
+filters: { background: “#111”, border: “1px solid #1e1e0e”, borderRadius: 10, padding: “16px”, marginBottom: 20, display: “flex”, gap: 20, flexWrap: “wrap” },
+filterGroup: { flex: 1, minWidth: 140 },
+filterLabel: { color: “#888”, fontSize: 12, display: “block”, marginBottom: 6, fontFamily: “‘Cinzel’, serif” },
+filterSelect: { background: “#1a1a1a”, border: “1px solid #333”, color: “#fff”, padding: “8px 12px”, borderRadius: 6, width: “100%”, fontSize: 13, fontFamily: “‘Cormorant Garamond’, serif” },
+// Reels
+reelsContainer: { display: “grid”, gridTemplateColumns: “repeat(auto-fill, minmax(160px, 1fr))”, gap: 12 },
+reelCard: { position: “relative”, borderRadius: 12, overflow: “hidden”, cursor: “pointer”, border: “2px solid transparent”, transition: “border-color 0.2s”, aspectRatio: “9/16” },
+reelActive: { border: “2px solid #D4A017” },
+reelImg: { width: “100%”, height: “100%”, objectFit: “cover” },
+reelOverlay: { position: “absolute”, inset: 0, background: “linear-gradient(to top, rgba(0,0,0,0.8) 0%, transparent 60%)”, display: “flex”, flexDirection: “column”, justifyContent: “space-between”, padding: 10 },
+reelPlay: { fontSize: 28, color: “rgba(255,255,255,0.8)”, textAlign: “center”, marginTop: 10 },
+reelInfo: { },
+reelPlaying: { position: “absolute”, top: 8, right: 8, background: “#D4A017”, color: “#000”, fontSize: 10, padding: “3px 8px”, borderRadius: 4, fontWeight: 700 },
+// Learn
+levelHeader: { marginBottom: 12 },
+levelBadge: { background: “rgba(212,160,23,0.15)”, border: “1px solid rgba(212,160,23,0.4)”, color: “#D4A017”, padding: “4px 12px”, borderRadius: 20, fontSize: 12, fontFamily: “‘Cinzel’, serif” },
+lessonGrid: { display: “grid”, gridTemplateColumns: “repeat(auto-fill, minmax(220px, 1fr))”, gap: 12, marginTop: 12 },
+lessonCard: { background: “#111”, border: “1px solid #1e1e0e”, borderRadius: 10, padding: 16, cursor: “pointer”, transition: “border-color 0.2s” },
+lessonTitle: { fontFamily: “‘Cinzel’, serif”, color: “#fff”, fontSize: 14, fontWeight: 600 },
+lessonDetail: { background: “#111”, border: “1px solid #1e1e0e”, borderRadius: 12, padding: 20 },
+videoEmbed: { background: “#0a0a0a”, border: “1px solid #1e1e0e”, borderRadius: 8, height: 200, display: “flex”, alignItems: “center”, justifyContent: “center” },
+aiCoachBox: { background: “#0d0d05”, border: “1px solid rgba(212,160,23,0.2)”, borderRadius: 10, padding: 16, marginTop: 20, textAlign: “center” },
+// Sell Form
+sellForm: { background: “#111”, border: “1px solid #1e1e0e”, borderRadius: 12, padding: 24, maxWidth: 600 },
+formGroup: { marginBottom: 16 },
+formLabel: { color: “#888”, fontSize: 13, display: “block”, marginBottom: 6, fontFamily: “‘Cinzel’, serif” },
+formInput: { background: “#1a1a1a”, border: “1px solid #333”, color: “#fff”, padding: “10px 14px”, borderRadius: 8, width: “100%”, fontSize: 14, fontFamily: “‘Cormorant Garamond’, serif”, boxSizing: “border-box” },
+uploadBox: { background: “#0d0d0d”, border: “2px dashed #333”, borderRadius: 8, padding: “30px 20px”, textAlign: “center”, color: “#666”, fontSize: 14, cursor: “pointer” },
+listingOptions: { display: “grid”, gridTemplateColumns: “1fr 1fr”, gap: 12, marginTop: 8 },
+listingOption: { background: “#0d0d0d”, border: “1px solid #333”, borderRadius: 10, padding: 16, textAlign: “center” },
+// Chat
+chatOverlay: { position: “fixed”, inset: 0, background: “rgba(0,0,0,0.7)”, zIndex: 200, display: “flex”, alignItems: “flex-end”, justifyContent: “flex-end”, padding: 16 },
+chatBox: { background: “#111”, border: “1px solid #2a2010”, borderRadius: 16, width: “min(400px, 100%)”, height: “70vh”, display: “flex”, flexDirection: “column”, overflow: “hidden” },
+chatHeader: { background: “#0d0d05”, borderBottom: “1px solid #1e1e0e”, padding: “14px 16px”, display: “flex”, alignItems: “center”, justifyContent: “space-between” },
+aiAvatar: { background: “linear-gradient(135deg, #D4A017, #a07010)”, width: 36, height: 36, borderRadius: “50%”, display: “flex”, alignItems: “center”, justifyContent: “center”, fontSize: 18 },
+chatMessages: { flex: 1, overflowY: “auto”, padding: “16px”, display: “flex”, flexDirection: “column” },
+userBubble: { background: “linear-gradient(135deg, #D4A017, #a07010)”, color: “#000”, padding: “10px 14px”, borderRadius: “14px 14px 4px 14px”, maxWidth: “80%”, fontSize: 14, lineHeight: 1.5, fontFamily: “‘Cormorant Garamond’, serif” },
+aiBubble: { background: “#1a1a0f”, border: “1px solid #2a2010”, color: “#e8e0d0”, padding: “10px 14px”, borderRadius: “14px 14px 14px 4px”, maxWidth: “85%”, fontSize: 14, lineHeight: 1.5, fontFamily: “‘Cormorant Garamond’, serif” },
+dot: { width: 8, height: 8, borderRadius: “50%”, background: “#D4A017”, animation: “bounce 1s infinite”, display: “inline-block” },
+chatInput: { borderTop: “1px solid #1e1e0e”, padding: “12px 16px”, display: “flex”, gap: 8, alignItems: “center” },
+chatInputField: { flex: 1, background: “#1a1a1a”, border: “1px solid #333”, color: “#fff”, padding: “10px 14px”, borderRadius: 8, fontSize: 14, fontFamily: “‘Cormorant Garamond’, serif” },
+sendBtn: { background: “linear-gradient(135deg, #D4A017, #a07010)”, border: “none”, color: “#000”, width: 40, height: 40, borderRadius: “50%”, cursor: “pointer”, fontSize: 16, display: “flex”, alignItems: “center”, justifyContent: “center” },
+closeBtn: { background: “none”, border: “1px solid #333”, color: “#888”, width: 30, height: 30, borderRadius: “50%”, cursor: “pointer”, display: “flex”, alignItems: “center”, justifyContent: “center”, fontSize: 14 },
+// Visit
+visitOverlay: { position: “fixed”, inset: 0, background: “rgba(0,0,0,0.95)”, zIndex: 200, display: “flex”, alignItems: “center”, justifyContent: “center”, padding: 20 },
+visitContent: { background: “#111”, border: “1px solid #2a2010”, borderRadius: 20, padding: 28, maxWidth: 500, width: “100%”, position: “relative” },
+visitImageWrap: { position: “relative”, borderRadius: 12, overflow: “hidden”, height: 280 },
+visitImage: { width: “100%”, height: “100%”, objectFit: “cover” },
+visitControls: { position: “absolute”, bottom: 12, left: “50%”, transform: “translateX(-50%)”, display: “flex”, gap: 8 },
+visitDot: { width: 8, height: 8, borderRadius: “50%”, border: “none”, cursor: “pointer” },
+visitBlur: { position: “absolute”, inset: 0, backdropFilter: “blur(12px)”, background: “rgba(0,0,0,0.7)”, display: “flex”, flexDirection: “column”, alignItems: “center”, justifyContent: “center”, padding: 24, textAlign: “center” },
+// Bottom Nav
+bottomNav: { position: “fixed”, bottom: 0, left: 0, right: 0, background: “#0d0d0d”, borderTop: “1px solid #1a1a1a”, display: “flex”, zIndex: 100 },
+bottomNavBtn: { flex: 1, background: “none”, border: “none”, color: “#666”, padding: “10px 0 8px”, cursor: “pointer”, display: “flex”, flexDirection: “column”, alignItems: “center”, gap: 2, fontFamily: “‘Cinzel’, serif”, fontSize: 9 },
+bottomNavActive: { color: “#D4A017” },
+// Floating AI
+floatingAI: { position: “fixed”, bottom: 80, right: 16, background: “linear-gradient(135deg, #D4A017, #a07010)”, border: “none”, width: 52, height: 52, borderRadius: “50%”, fontSize: 24, cursor: “pointer”, boxShadow: “0 4px 20px rgba(212,160,23,0.4)”, zIndex: 99, display: “flex”, alignItems: “center”, justifyContent: “center” },
+};
